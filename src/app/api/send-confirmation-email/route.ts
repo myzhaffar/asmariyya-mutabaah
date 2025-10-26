@@ -27,9 +27,10 @@ export async function POST(req: NextRequest) {
       }, { status: 500 });
     }
 
+    // Use environment variables instead of hardcoded values
     const supabase = createClient(
-      'https://isyhakwwgdozgtlquzis.supabase.co',
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlzeWhha3d3Z2Rvemd0bHF1emlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDY5NTY3NzcsImV4cCI6MjA2MjUzMjc3N30.-2Ya944q8mgJzRAuhMpRAWgxWVmt2yc3CqM0jjgFuuY'
+      process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+      process.env.NEXT_PUBLIC_SUPABASE_KEY || ''
     );
 
     // Check if user exists and get their name
@@ -102,4 +103,4 @@ export async function POST(req: NextRequest) {
     console.error('Error in send-confirmation-email route:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-} 
+}

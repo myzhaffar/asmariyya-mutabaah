@@ -7,7 +7,7 @@ export async function middleware(req: NextRequest) {
   
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
         getAll() {
@@ -24,7 +24,6 @@ export async function middleware(req: NextRequest) {
   
   const { data: { session } } = await supabase.auth.getSession();
   
-  // Get user profile if session exists
   let userProfile = null;
   if (session?.user) {
     try {
@@ -34,9 +33,7 @@ export async function middleware(req: NextRequest) {
         .eq('id', session.user.id)
         .single();
       
-      if (error) {
-        // Don't set userProfile to null, let it remain null so we can handle it properly
-      } else {
+      if (!error) {
         userProfile = profile;
       }
     } catch (error) {
@@ -44,7 +41,6 @@ export async function middleware(req: NextRequest) {
     }
   }
   
-  // Define route patterns
   const protectedRoutes = [
     '/',
     '/dashboard',
@@ -70,9 +66,15 @@ export async function middleware(req: NextRequest) {
   
   const authRoutes = ['/auth'];
   
+  const excludedAuthPaths = [
+    '/auth/callback',
+    '/auth/callback/client',
+    '/auth/confirm',
+    '/auth/reset-password'
+  ];
+  
   const currentPath = req.nextUrl.pathname;
   
-  // Check if current route is protected
   const isProtectedRoute = protectedRoutes.some(route => 
     currentPath.startsWith(route)
   );
@@ -89,58 +91,50 @@ export async function middleware(req: NextRequest) {
     currentPath.startsWith(route)
   );
   
+  const isExcludedAuthPath = excludedAuthPaths.some(path => 
+    currentPath.startsWith(path)
+  );
 
-  
-  // Redirect logic
+  if (isExcludedAuthPath) {
+    return res;
+  }
+
   if (isProtectedRoute && !session) {
-    // User not authenticated, redirect to auth
     return NextResponse.redirect(new URL('/auth', req.url));
   }
   
-  // Allow access to select-role page for OAuth users
-  // This page is only for OAuth users who need to select their role
   if (currentPath === '/select-role') {
-    return res;
-  }
-  
-  // Redirect authenticated users from root to dashboard
-  if (session && currentPath === '/') {
-    if (userProfile && userProfile.role) {
-      // User has a role, redirect to dashboard
-      return NextResponse.redirect(new URL('/dashboard', req.url));
+    if (session) {
+      if (userProfile?.role) {
+        return NextResponse.redirect(new URL('/dashboard', req.url));
+      }
+      return res;
     } else {
-      // User has no role, redirect to dashboard (let client handle role selection)
-      return NextResponse.redirect(new URL('/dashboard', req.url));
+      return NextResponse.redirect(new URL('/auth', req.url));
     }
   }
   
+  if (session && currentPath === '/') {
+    return NextResponse.redirect(new URL('/dashboard', req.url));
+  }
+  
   if (isAuthRoute && session) {
-    // User already authenticated, redirect to dashboard
     return NextResponse.redirect(new URL('/dashboard', req.url));
   }
   
   if (session && userProfile) {
-    // Role-based access control
     if (isTeacherOnlyRoute && userProfile.role !== 'teacher') {
-      // Non-teacher trying to access teacher-only route
       return NextResponse.redirect(new URL('/dashboard', req.url));
     }
     
     if (isParentOnlyRoute && userProfile.role !== 'parent') {
-      // Non-parent trying to access parent-only route
       return NextResponse.redirect(new URL('/dashboard', req.url));
     }
-    
-    // If user has no role, let them access the page (client will handle role selection)
-    // Only OAuth users should be redirected to select-role, and that's handled client-side
   } else if (session && !userProfile) {
-    // User is authenticated but profile is not loaded yet
-    // Check if this is a protected route that requires a role
     if (isProtectedRoute && currentPath !== '/select-role') {
       // For protected routes, allow access and let client-side handle the profile loading
       // This prevents redirect loops when the profile is still being fetched
-    } else if (currentPath === '/select-role') {
-      // If user is on select-role page but profile is loading, allow them to stay there
+      return res;
     }
   }
   
@@ -149,13 +143,6 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public folder
-     */
-    '/((?!_next/static|_next/image|favicon.ico|public/).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico)).*)',
   ],
-}; 
+};

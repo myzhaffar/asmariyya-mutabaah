@@ -47,10 +47,6 @@ function ConfirmPageContent() {
             setStatus('success');
             setMessage('Email already confirmed! You can now access your account.');
           } else {
-            // Since we're using Resend for email confirmation, we need to manually mark the email as confirmed
-            // We'll update the user's metadata to indicate email confirmation
-            console.log('Marking email as confirmed in user metadata');
-            
             const { error: updateError } = await supabase.auth.updateUser({
               data: { email_confirmed: true }
             });

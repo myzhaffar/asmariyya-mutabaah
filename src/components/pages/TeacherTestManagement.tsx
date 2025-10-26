@@ -14,7 +14,7 @@ import { useSwipeBack } from '@/hooks/useSwipeBack';
 import { fetchTestsWithFilters } from '@/utils/testQueries';
 import { GradientButton } from '@/components/ui/gradient-button';
 import type { TilawatiJilid, TestStatus, StudentForTest } from '@/types/tilawati';
-import { supabase } from '@/lib/supabase';
+import { supabase } from '@/integrations/supabase/client';
 import { calculateTilawatiEligibility, getStudentDisplayText } from '@/utils/eligibilityCalculations';
 
 

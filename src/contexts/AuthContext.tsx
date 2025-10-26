@@ -177,12 +177,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfile({ ...profile, role });
       }
 
-      // Optionally update user metadata for non-OAuth users
-      const isOAuthUser = user.app_metadata?.provider !== 'email';
-      if (!isOAuthUser) {
-        // Fire and forget - don't wait for this
-        supabase.auth.updateUser({ data: { role } });
-      }
+      // Refresh the session to ensure the latest profile data is available
+      await refreshProfile();
 
       return { error: null };
     } catch (err) {
