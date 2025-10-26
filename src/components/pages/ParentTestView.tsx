@@ -6,7 +6,7 @@ import ParentLayout from '@/components/layouts/ParentLayout';
 import ParentTestTable from '@/components/test-management/ParentTestTable';
 import { ChevronLeft } from 'lucide-react';
 import type { TilawatiTest, TestStatus, TilawatiJilid } from '@/types/tilawati';
-import { supabase } from '@/lib/supabase';
+import { supabase } from '@/integrations/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useSwipeBack } from '@/hooks/useSwipeBack';
 

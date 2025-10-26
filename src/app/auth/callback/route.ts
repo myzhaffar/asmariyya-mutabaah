@@ -9,8 +9,8 @@ export async function GET(request: NextRequest) {
   if (code) {
     const cookieStore = cookies();
     const supabase = createServerClient(
-      'https://isyhakwwgdozgtlquzis.supabase.co',
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlzeWhha3d3Z2Rvemd0bHF1emlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDY5NTY3NzcsImV4cCI6MjA2MjUzMjc3N30.-2Ya944q8mgJzRAuhMpRAWgxWVmt2yc3CqM0jjgFuuY',
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_KEY!,
       {
         cookies: {
           getAll() {
@@ -38,17 +38,38 @@ export async function GET(request: NextRequest) {
 
     if (data.user) {
       // Check if this is an OAuth user (has provider in app_metadata)
-      const isOAuthUser = data.user.app_metadata.provider === 'google';
+      const isOAuthUser = data.user.app_metadata?.provider === 'google';
       
+      // For OAuth users, ensure they have a profile
       if (isOAuthUser) {
-        // Check if OAuth user has a role
-        const { data: profile } = await supabase
+        // Check if OAuth user has a profile
+        const { data: profile, error: profileError } = await supabase
           .from('profiles')
-          .select('role')
+          .select('id, role')
           .eq('id', data.user.id)
-          .single();
+          .maybeSingle();
 
-        if (profile && profile.role) {
+        // If profile doesn't exist, create it
+        if (!profile && !profileError) {
+          const { error: insertError } = await supabase
+            .from('profiles')
+            .insert({
+              id: data.user.id,
+              full_name: data.user.user_metadata?.full_name || data.user.email?.split('@')[0] || 'User',
+              email: data.user.email,
+              role: null, // OAuth users need to select their role
+              avatar_url: data.user.user_metadata?.avatar_url || null,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            });
+
+          if (insertError) {
+            console.error('Error creating profile for OAuth user:', insertError);
+          }
+        }
+
+        // Check role status
+        if (profile?.role) {
           // OAuth user has a role, redirect to dashboard
           return NextResponse.redirect(new URL('/dashboard', requestUrl.origin));
         } else {
@@ -63,4 +84,4 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.redirect(new URL('/auth', requestUrl.origin));
-} 
+}

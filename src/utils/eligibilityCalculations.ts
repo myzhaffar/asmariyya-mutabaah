@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { supabase } from '@/integrations/supabase/client';
 import type { TilawatiEligibility, TilawatiJilid } from '@/types/tilawati';
 
 const PAGES_PER_TILAWATI_LEVEL = 44;

@@ -1,16 +1,8 @@
+// This file is deprecated. Use @/integrations/supabase/client instead.
+// Kept for backward compatibility but will be removed in future versions.
 
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/integrations/supabase/types';
+// Import the client from the new location
+import { supabase as integratedSupabase } from '@/integrations/supabase/client';
 
-const supabaseUrl = 'https://isyhakwwgdozgtlquzis.supabase.co';
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlzeWhha3d3Z2Rvemd0bHF1emlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDY5NTY3NzcsImV4cCI6MjA2MjUzMjc3N30.-2Ya944q8mgJzRAuhMpRAWgxWVmt2yc3CqM0jjgFuuY';
-
-export const supabase = createClient<Database>(
-  supabaseUrl,
-  supabaseAnonKey,
-  {
-    db: {
-      schema: 'public'
-    }
-  }
-);
+// Export the same client instance for backward compatibility
+export const supabase = integratedSupabase;

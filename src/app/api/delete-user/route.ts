@@ -7,9 +7,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
   }
 
+  // Use environment variables instead of hardcoded values
   const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY! // Only on server!
+    process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+    process.env.SUPABASE_SERVICE_ROLE_KEY || ''
   );
 
   const { error } = await supabase.auth.admin.deleteUser(userId);
@@ -18,4 +19,4 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ success: true });
-} 
+}

@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/contexts/useAuth';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import { useToast } from '@/hooks/use-toast';
 import { Home, Eye } from 'lucide-react';
@@ -23,10 +23,13 @@ const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   
-  const { signIn, signUp, user, profile } = useAuth();
+  const { signIn, signUp, user, profile, loading: authLoading } = useAuth();
 
   const { toast } = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = searchParams.get('next');
+  const error = searchParams.get('error');
 
   const quotes = [
     "Stay connect with Al Qur'an",
@@ -43,18 +46,62 @@ const Auth = () => {
   }, [quotes.length]);
 
   useEffect(() => {
-    if (user && profile && profile.role !== 'teacher' && profile.role !== 'parent') {
-      router.push('/select-role');
-    } else if (user && profile && (profile.role === 'teacher' || profile.role === 'parent')) {
-      router.push('/dashboard');
+    if (error) {
+      let title = "Authentication Error";
+      let description = "An unexpected error occurred during authentication.";
+
+      switch (error) {
+        case 'oauth':
+          title = "OAuth Error";
+          description = "There was an issue with your Google authentication. Please try again.";
+          break;
+        case 'oauth-exchange':
+          title = "Session Exchange Failed";
+          description = "Unable to exchange authentication code for session. Please try again.";
+          break;
+        case 'profile-fetch':
+          title = "Profile Load Failed";
+          description = "Unable to load your profile information. Please try again.";
+          break;
+        case 'profile-insert':
+          title = "Profile Creation Failed";
+          description = "Unable to create your profile. Please try again.";
+          break;
+      }
+
+      toast({
+        title,
+        description,
+        variant: "destructive",
+      });
     }
-  }, [user, profile, router]);
+  }, [error, toast]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    
+    if (user && profile) {
+      const isOAuthUser = user.app_metadata?.provider === 'google';
+      if (isOAuthUser && !profile.role) {
+        const selectRoleUrl = new URL('/select-role', window.location.origin);
+        if (next) {
+          selectRoleUrl.searchParams.set('next', next);
+        }
+        router.push(selectRoleUrl.toString());
+      } else if (profile.role === 'teacher' || profile.role === 'parent') {
+        if (next) {
+          router.push(next);
+        } else {
+          router.push('/dashboard');
+        }
+      }
+    }
+  }, [user, profile, authLoading, router, next]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
-    // Validate role selection
     if (!isLogin && !['teacher', 'parent'].includes(role)) {
       toast({
         title: 'Role Required',
@@ -93,7 +140,6 @@ const Auth = () => {
             title: "Success",
             description: "Account created successfully! Please check your email to verify your account.",
           });
-          // Redirect to check email page instead of confirmation page
           router.push(`/auth/check-email?email=${encodeURIComponent(email)}`);
         }
       }
@@ -109,13 +155,32 @@ const Auth = () => {
   };
   
   const handleGoogleLogin = async () => {
-    await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: 'https://mutabaahly.com/auth/callback'
+        redirectTo: `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ''}`
       }
     });
+    
+    if (error) {
+      toast({
+        title: "OAuth Error",
+        description: error.message || "An unknown error occurred",
+        variant: "destructive",
+      });
+    }
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-teal-50 flex items-center justify-center p-4">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500 mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-teal-50 flex items-center justify-center p-4">
@@ -134,6 +199,7 @@ const Auth = () => {
               type="button"
               className="w-full flex items-center justify-center gap-2 border border-gray-200 rounded-lg py-3 font-medium text-gray-700 hover:bg-gray-50 transition mb-6"
               onClick={handleGoogleLogin}
+              disabled={loading}
             >
               <Image src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" width={20} height={20} className="h-5 w-5" />
               Continue with Google
@@ -168,6 +234,7 @@ const Auth = () => {
                   placeholder="Email"
                   required
                   className="w-full"
+                  disabled={loading}
                 />
               </div>
               <div className="space-y-2">
@@ -181,11 +248,13 @@ const Auth = () => {
                     placeholder="Password"
                     required
                     className="w-full pr-10"
+                    disabled={loading}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                    disabled={loading}
                   >
                     <Eye className="h-4 w-4 text-gray-400" />
                   </button>
@@ -194,7 +263,7 @@ const Auth = () => {
               { !isLogin && (
                 <div className="space-y-2">
                   <Label htmlFor="role">Role</Label>
-                  <Select value={role} onValueChange={setRole}>
+                  <Select value={role} onValueChange={setRole} disabled={loading}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select Role" />
                     </SelectTrigger>
@@ -219,6 +288,7 @@ const Auth = () => {
                 type="button"
                 onClick={() => setIsLogin(!isLogin)}
                 className="text-blue-600 hover:underline text-sm font-medium"
+                disabled={loading}
               >
                 {isLogin 
                   ? "Don't have an account? Sign up"
@@ -231,6 +301,7 @@ const Auth = () => {
                 variant="outline"
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-lg text-gray-700 border-gray-300"
                 onClick={() => router.push('/')}
+                disabled={loading}
               >
                 <Home className="h-5 w-5 mr-1" /> Back to Home
               </Button>

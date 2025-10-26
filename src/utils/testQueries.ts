@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { supabase } from '@/integrations/supabase/client';
 import type { TilawatiTest, TilawatiJilid, TestStatus } from '@/types/tilawati';
 
 export interface TestRecord {
